@@ -18,7 +18,6 @@ app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-secret-change-me")
 
 db_url = os.environ.get("DATABASE_URL", "sqlite:///chicken.db")
 if db_url.startswith("postgresql://"):
-    # newer SQLAlchemy defaults to psycopg (v3); we install psycopg2, so name it explicitly
     db_url = db_url.replace("postgresql://", "postgresql+psycopg2://", 1)
 app.config["SQLALCHEMY_DATABASE_URI"] = db_url
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
@@ -950,6 +949,20 @@ def init_db():
             for name, category, unit in DEFAULT_PRODUCTS:
                 db.session.add(Product(name=name, category=category, unit=unit))
             db.session.commit()
+
+        # Emergency reset: set RESET_ADMIN_PASSWORD=1 and ADMIN_PASSWORD=<new password> on Render
+        if os.environ.get("RESET_ADMIN_PASSWORD") == "1":
+            username = os.environ.get("ADMIN_USERNAME", "admin")
+            password = os.environ.get("ADMIN_PASSWORD", "")
+            if len(password) >= 8:
+                user = User.query.filter_by(username=username).first()
+                if user:
+                    user.password_hash = generate_password_hash(password)
+                    user.role = "admin"
+                else:
+                    db.session.add(User(username=username, role="admin",
+                                        password_hash=generate_password_hash(password)))
+                db.session.commit()
 
 
 init_db()
