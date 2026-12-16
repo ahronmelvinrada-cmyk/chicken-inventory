@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Stock{% endblock %}
+{% block content %}
+<h1>Stock</h1>
+<p class="sub">Stock from the plant goes straight onto a truck. Move stock between trucks with a transfer. Total cost is optional and is used to compute average cost and profit.</p>
+
+{% if not current_user.is_admin and not current_user.truck %}
+<div class="flash error">You're not assigned to a truck yet. Ask the admin to assign you in Users &amp; trucks.</div>
+{% else %}
+<div class="grid two">
+<div class="card" style="grid-column: 1 / -1">
+  <h2>Stock in{% if not current_user.is_admin %} — {{ current_user.truck.name }}{% endif %}</h2>
+  <form method="post">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <div class="inline" style="margin-bottom:14px">
+      {% if current_user.is_admin %}
+      <div class="field md"><label>Truck</label>
+        <select name="truck_id">{% for tr in trucks %}<option value="{{ tr.id }}">{{ tr.name }}</option>{% endfor %}</select></div>
+      {% endif %}
+      <div class="field md"><label>Source</label>
+        <select name="reason">{% for r in IN_REASONS %}<option>{{ r }}</option>{% endfor %}</select></div>
+      <div class="field md"><label>Date</label><input type="date" name="date" value="{{ today() }}"></div>
+      <div class="field lg"><label>Notes (plant, batch…)</label><input name="notes"></div>
+    </div>
+    <div class="lines">
+      <div class="line head"><span>Product</span><span>Quantity</span><span>Total cost (₱)</span></div>
+      {% for i in rows %}
+      <div class="line">
+        <select name="product_id">
+          <option value="">— choose product —</option>
+          {% for p in products %}<option value="{{ p.id }}">{{ p.name }} ({{ p.unit }})</option>{% endfor %}
+        </select>
+        <input type="number" name="qty" min="0" step="any" placeholder="0">
+        <input type="number" name="total_cost" min="0" step="any" placeholder="optional">
+      </div>
+      {% endfor %}
+    </div>
+    <button type="submit" style="margin-top:14px">Add to stock</button>
+  </form>
+</div>
+
+<div class="card" style="grid-column: 1 / -1">
+  <h2>Transfer between trucks</h2>
+  <form method="post" action="{{ url_for('stock_transfer') }}">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <div class="inline" style="margin-bottom:14px">
+      {% if current_user.is_admin %}
+      <div class="field md"><label>From truck</label>
+        <select name="from_truck">{% for tr in trucks %}<option value="{{ tr.id }}">{{ tr.name }}</option>{% endfor %}</select></div>
+      {% else %}
+      <div class="field md"><label>From</label><input value="{{ current_user.truck.name }}" disabled></div>
+      {% endif %}
+      <div class="field md"><label>To truck</label>
+        <select name="to_truck">{% for tr in trucks %}{% if current_user.is_admin or tr.id != current_user.truck_id %}<option value="{{ tr.id }}" {{ 'selected' if current_user.is_admin and loop.last }}>{{ tr.name }}</option>{% endif %}{% endfor %}</select></div>
+      <div class="field md"><label>Date</label><input type="date" name="date" value="{{ today() }}"></div>
+      <div class="field lg"><label>Notes</label><input name="notes"></div>
+    </div>
+    <div class="lines">
+      <div class="line head two"><span>Product</span><span>Quantity</span></div>
+      {% for i in range(3) %}
+      <div class="line two">
+        <select name="product_id">
+          <option value="">— choose product —</option>
+          {% for p in products %}<option value="{{ p.id }}">{{ p.name }} ({{ p.unit }})</option>{% endfor %}
+        </select>
+        <input type="number" name="qty" min="0" step="any" placeholder="0">
+      </div>
+      {% endfor %}
+    </div>
+    <button type="submit" class="ghost" style="margin-top:14px">Transfer</button>
+  </form>
+</div>
+</div>
+{% endif %}
+
+<div class="card">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px">
+    <h2 style="margin:0">Stock movements</h2>
+    {% if current_user.is_admin %}
+    <form method="get" class="inline">
+      <div class="field md"><select name="truck" onchange="this.form.submit()">
+        <option value="">All trucks</option>
+        {% for tr in trucks %}<option value="{{ tr.id }}" {{ 'selected' if f_truck == tr.id }}>{{ tr.name }}</option>{% endfor %}
+      </select></div>
+    </form>
+    {% endif %}
+  </div>
+  {% if movements %}
+  <div class="table-wrap"><table>
+    <tr><th>Date</th><th>Truck</th><th>Product</th><th>Type</th><th>Reason</th><th class="num">Qty</th><th>By</th><th>Notes</th>{% if current_user.is_admin %}<th></th>{% endif %}</tr>
+    {% for m in movements %}
+    <tr>
+      <td>{{ m.date }}</td><td>{{ m.truck.name }}</td><td>{{ m.product.name }}</td>
+      <td><span class="badge {{ 'ok' if m.kind == 'in' else 'mute' }}">{{ 'In' if m.kind == 'in' else 'Out' }}</span></td>
+      <td>{{ m.reason }}</td>
+      <td class="num">{{ m.qty|qty }} {{ m.product.unit }}</td>
+      <td>{{ m.user.username if m.user else '—' }}</td>
+      <td>{{ m.notes or '' }}</td>
+      {% if current_user.is_admin %}
+      <td>
+        {% if not m.sale_id and not m.is_transfer %}
+        <form method="post" action="{{ url_for('movement_delete', movement_id=m.id) }}" onsubmit="return confirm('Delete this entry and reverse the stock?')">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+          <button class="link" type="submit">Delete</button>
+        </form>
+        {% endif %}
+      </td>
+      {% endif %}
+    </tr>
+    {% endfor %}
+  </table></div>
+  {% else %}<p class="empty">Nothing recorded yet.</p>{% endif %}
+</div>
+{% endblock %}

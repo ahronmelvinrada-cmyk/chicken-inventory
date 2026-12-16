@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Products{% endblock %}
+{% block content %}
+<h1>Products</h1>
+<p class="sub">
+  {% if current_user.is_admin %}Set the selling price and reorder level for each product. Stock is tracked per truck.
+  {% else %}Stock on your truck and the selling prices.{% endif %}
+</p>
+
+{% if current_user.is_admin %}
+<div class="card">
+  <h2>Add product</h2>
+  <form method="post" class="inline">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <div class="field md"><label>Name</label><input name="name" placeholder="e.g. Chicken skin" required></div>
+    <div class="field md"><label>Category</label>
+      <select name="category">{% for c in CATEGORIES %}<option>{{ c }}</option>{% endfor %}</select></div>
+    <div class="field sm"><label>Unit</label>
+      <select name="unit">{% for u in UNITS %}<option>{{ u }}</option>{% endfor %}</select></div>
+    <div class="field sm"><label>Selling price</label><input type="number" name="price" min="0" step="any" value="0"></div>
+    <div class="field sm"><label>Reorder level</label><input type="number" name="reorder_level" min="0" step="any" value="0"></div>
+    <button type="submit">Add</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="table-wrap"><table>
+    <tr>
+      <th>Product</th><th>Category</th>
+      {% for tr in trucks %}<th class="num">{{ tr.name }}</th>{% endfor %}
+      {% if current_user.is_admin %}<th class="num">Total</th>{% endif %}
+      <th class="num">Price</th>
+      {% if current_user.is_admin %}<th class="num">Avg cost</th><th class="num">Value</th><th>Status</th>{% endif %}
+      <th>Actions</th>
+    </tr>
+    {% for p in items %}
+    <tr>
+      <td><strong>{{ p.name }}</strong></td>
+      <td>{{ p.category }}</td>
+      {% for tr in trucks %}<td class="num">{{ p.stock_on(tr.id)|qty }} {{ p.unit }}</td>{% endfor %}
+      {% if current_user.is_admin %}<td class="num"><strong>{{ p.stock|qty }}</strong> {{ p.unit }}</td>{% endif %}
+      <td class="num">{{ p.price|peso }}</td>
+      {% if current_user.is_admin %}
+      <td class="num">{{ p.avg_cost|peso }}</td>
+      <td class="num">{{ p.value|peso }}</td>
+      <td>
+        {% if p.stock <= 0 %}<span class="badge bad">Out</span>
+        {% elif p.is_low %}<span class="badge warn">Low</span>
+        {% else %}<span class="badge ok">OK</span>{% endif %}
+      </td>
+      {% endif %}
+      <td>
+        <div class="actions">
+          {% if current_user.is_admin %}
+          <details>
+            <summary>Edit</summary>
+            <form method="post" action="{{ url_for('product_edit', product_id=p.id) }}" class="inline">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <div class="field md"><label>Name</label><input name="name" value="{{ p.name }}" required></div>
+              <div class="field md"><label>Category</label>
+                <select name="category">{% for c in CATEGORIES %}<option {{ 'selected' if c == p.category }}>{{ c }}</option>{% endfor %}</select></div>
+              <div class="field sm"><label>Price / {{ p.unit }}</label><input type="number" name="price" min="0" step="any" value="{{ p.price }}"></div>
+              <div class="field sm"><label>Reorder level</label><input type="number" name="reorder_level" min="0" step="any" value="{{ p.reorder_level }}"></div>
+              <button type="submit" class="small">Save</button>
+            </form>
+          </details>
+          {% endif %}
+          {% if p.stock > 0 and (current_user.is_admin or current_user.truck) %}
+          <details>
+            <summary>Remove stock</summary>
+            <form method="post" action="{{ url_for('product_remove', product_id=p.id) }}" class="inline">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              {% if current_user.is_admin %}
+              <div class="field sm"><label>Truck</label>
+                <select name="truck_id">{% for tr in all_trucks %}<option value="{{ tr.id }}">{{ tr.name }}</option>{% endfor %}</select></div>
+              {% endif %}
+              <div class="field md"><label>Reason</label>
+                <select name="reason">{% for r in OUT_REASONS %}<option>{{ r }}</option>{% endfor %}</select></div>
+              <div class="field sm"><label>Qty ({{ p.unit }})</label><input type="number" name="qty" min="0.001" step="any" required></div>
+              <div class="field sm"><label>Date</label><input type="date" name="date" value="{{ today() }}"></div>
+              <div class="field md"><label>Notes</label><input name="notes"></div>
+              <button type="submit" class="small">Save</button>
+            </form>
+          </details>
+          {% endif %}
+          {% if current_user.is_admin %}
+          <form method="post" action="{{ url_for('product_delete', product_id=p.id) }}"
+                onsubmit="return confirm('Delete this product and its stock history?')">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <button class="link bad" type="submit">Delete</button>
+          </form>
+          {% endif %}
+        </div>
+      </td>
+    </tr>
+    {% endfor %}
+    {% if current_user.is_admin %}
+    <tr><td colspan="{{ 3 + trucks|length + 1 }}"><strong>Total stock value</strong></td><td class="num"><strong>{{ total_value|peso }}</strong></td><td colspan="2"></td></tr>
+    {% endif %}
+  </table></div>
+</div>
+{% endblock %}

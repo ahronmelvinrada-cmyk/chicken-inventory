@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+{% block content %}
+<h1>Sales report</h1>
+<p class="sub">Choose a date range to see how much each staff member, truck and customer sold.</p>
+
+<div class="card">
+  <form method="get" class="inline">
+    <div class="field md"><label>From</label><input type="date" name="start" value="{{ start }}"></div>
+    <div class="field md"><label>To</label><input type="date" name="end" value="{{ end }}"></div>
+    <button type="submit">Show</button>
+  </form>
+</div>
+
+<div class="grid stats">
+  <div class="stat"><div class="label">Total sales</div><div class="value">{{ total[0]|peso }}</div></div>
+  <div class="stat"><div class="label">Profit</div><div class="value">{{ total[1]|peso }}</div><div class="hint">based on average cost</div></div>
+</div>
+
+<div class="card">
+  <h2>By staff</h2>
+  {% if by_staff %}
+  <table>
+    <tr><th>Staff</th><th>Truck</th><th class="num">Sales made</th><th class="num">Total sold</th><th class="num">Profit</th></tr>
+    {% for u, tr, n, rev, prof in by_staff %}
+    <tr>
+      <td><strong>{{ u.username if u else 'Deleted user' }}</strong></td><td>{{ tr.name if tr else '—' }}</td>
+      <td class="num">{{ n }}</td><td class="num"><strong>{{ rev|peso }}</strong></td><td class="num">{{ prof|peso }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="empty">No sales in this range.</p>{% endif %}
+</div>
+
+<div class="grid two">
+  <div class="card">
+    <h2>By truck</h2>
+    {% if by_truck %}
+    <table>
+      <tr><th>Truck</th><th class="num">Sales made</th><th class="num">Total sold</th><th class="num">Profit</th></tr>
+      {% for tr, n, rev, prof in by_truck %}
+      <tr><td><strong>{{ tr.name if tr else '—' }}</strong></td><td class="num">{{ n }}</td><td class="num">{{ rev|peso }}</td><td class="num">{{ prof|peso }}</td></tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="empty">No sales in this range.</p>{% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Top customers</h2>
+    {% if by_customer %}
+    <table>
+      <tr><th>Customer</th><th class="num">Purchases</th><th class="num">Total bought</th></tr>
+      {% for c, n, rev, prof in by_customer %}
+      <tr>
+        <td>{% if c %}<a href="{{ url_for('customer_detail', customer_id=c.id) }}">{{ c.name }}</a>{% else %}Walk-in{% endif %}</td>
+        <td class="num">{{ n }}</td><td class="num">{{ rev|peso }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="empty">No sales in this range.</p>{% endif %}
+  </div>
+</div>
+{% endblock %}

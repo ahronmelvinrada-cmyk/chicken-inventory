@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}{{ c.name }}{% endblock %}
+{% block content %}
+<p class="sub" style="margin-bottom:6px"><a href="{{ url_for('customers') }}">← All customers</a></p>
+<h1>{{ c.name }}</h1>
+<p class="sub">
+  {{ c.phone or 'No phone' }} · {{ c.address or 'No address' }}{% if c.notes %} · {{ c.notes }}{% endif %}
+</p>
+
+<div class="grid stats">
+  <div class="stat"><div class="label">Purchases</div><div class="value">{{ sales|length }}</div></div>
+  <div class="stat"><div class="label">Total bought</div><div class="value">{{ total|peso }}</div></div>
+  <div class="stat"><div class="label">Last purchase</div><div class="value" style="font-size:22px">{{ sales[0].date if sales else '—' }}</div></div>
+</div>
+
+<div class="grid two">
+  <div class="card">
+    <h2>What they usually buy</h2>
+    {% if usual %}
+    <table>
+      <tr><th>Product</th><th class="num">Total qty</th><th class="num">Spent</th></tr>
+      {% for name, unit, q, amount in usual %}
+      <tr><td>{{ name }}</td><td class="num">{{ q|qty }} {{ unit }}</td><td class="num">{{ amount|peso }}</td></tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="empty">No purchases yet.</p>{% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Edit details</h2>
+    <form method="post" action="{{ url_for('customer_edit', customer_id=c.id) }}">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <div class="inline" style="margin-bottom:12px">
+        <div class="field md"><label>Name</label><input name="name" value="{{ c.name }}" required></div>
+        <div class="field md"><label>Phone</label><input name="phone" value="{{ c.phone or '' }}"></div>
+        <div class="field lg"><label>Address / route stop</label><input name="address" value="{{ c.address or '' }}"></div>
+        <div class="field lg"><label>Notes</label><input name="notes" value="{{ c.notes or '' }}"></div>
+      </div>
+      <button type="submit" class="small">Save</button>
+    </form>
+    {% if current_user.is_admin and not sales %}
+    <form method="post" action="{{ url_for('customer_delete', customer_id=c.id) }}" style="margin-top:12px" onsubmit="return confirm('Delete this customer?')">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <button class="link bad" type="submit">Delete customer</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <h2>Purchase history</h2>
+  {% if sales %}
+  <div class="table-wrap"><table>
+    <tr><th>Date</th><th>Items</th><th>Sold by</th><th class="num">Total</th></tr>
+    {% for s in sales %}
+    <tr>
+      <td>{{ s.date }}</td>
+      <td>{% for i in s.items %}{{ i.qty|qty }} {{ i.product.unit }} {{ i.product.name }} @ {{ i.unit_price|peso }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
+      <td>{{ s.user.username }}<br><span class="sub" style="margin:0">{{ s.truck.name }}</span></td>
+      <td class="num"><strong>{{ s.total|peso }}</strong></td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  {% else %}<p class="empty">Nothing yet.</p>{% endif %}
+</div>
+{% endblock %}

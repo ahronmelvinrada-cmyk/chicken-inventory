@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Customers{% endblock %}
+{% block content %}
+<h1>Customers</h1>
+<p class="sub">Everyone you sell to. Click a name to see everything they bought. New customers can also be added right on the Sales page.</p>
+
+<div class="card">
+  <h2>Add customer</h2>
+  <form method="post" class="inline">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <div class="field md"><label>Name</label><input name="name" required></div>
+    <div class="field md"><label>Phone</label><input name="phone"></div>
+    <div class="field lg"><label>Address / route stop</label><input name="address"></div>
+    <button type="submit">Add</button>
+  </form>
+</div>
+
+<div class="card">
+  {% if customers %}
+  <div class="table-wrap"><table>
+    <tr><th>Name</th><th>Phone</th><th>Address</th><th class="num">Purchases</th><th class="num">Total bought</th><th>Last purchase</th></tr>
+    {% for c in customers %}
+    {% set s = stats.get(c.id) %}
+    <tr>
+      <td><a href="{{ url_for('customer_detail', customer_id=c.id) }}"><strong>{{ c.name }}</strong></a></td>
+      <td>{{ c.phone or '—' }}</td><td>{{ c.address or '—' }}</td>
+      <td class="num">{{ s[0] if s else 0 }}</td>
+      <td class="num">{{ (s[1] if s else 0)|peso }}</td>
+      <td>{{ s[2] if s else '—' }}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  {% else %}<p class="empty">No customers yet.</p>{% endif %}
+</div>
+{% endblock %}

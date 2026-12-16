@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}Sales{% endblock %}
+{% block content %}
+<h1>Sales</h1>
+<p class="sub">
+  {% if current_user.is_admin %}Pick a truck for each sale. Stock is deducted from that truck.
+  {% else %}Sales are taken from your truck{% if current_user.truck %} ({{ current_user.truck.name }}){% endif %}.{% endif %}
+</p>
+
+<div class="grid stats">
+  <div class="stat"><div class="label">Today{% if f_truck or f_staff or not current_user.is_admin %} (filtered){% endif %}</div><div class="value">{{ day_total|peso }}</div></div>
+  <div class="stat"><div class="label">This month</div><div class="value">{{ month_total|peso }}</div></div>
+  <div class="stat"><div class="label">Profit this month</div><div class="value">{{ month_profit|peso }}</div></div>
+</div>
+
+{% if not current_user.is_admin and not current_user.truck %}
+<div class="flash error">You're not assigned to a truck yet. Ask the admin to assign you in Users &amp; trucks.</div>
+{% else %}
+<div class="card">
+  <h2>New sale</h2>
+  <form method="post">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <div class="inline" style="margin-bottom:14px">
+      {% if current_user.is_admin %}
+      <div class="field md"><label>Truck</label>
+        <select name="truck_id" id="truck">{% for tr in trucks %}<option value="{{ tr.id }}">{{ tr.name }}</option>{% endfor %}</select></div>
+      {% endif %}
+      <div class="field md"><label>Date</label><input type="date" name="date" value="{{ today() }}"></div>
+      <div class="field md"><label>Customer</label>
+        <select name="customer_id">
+          <option value="">Walk-in / none</option>
+          {% for c in customers %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+        </select></div>
+      <div class="field md"><label>…or new customer</label><input name="new_customer" placeholder="type a new name"></div>
+      <div class="field lg"><label>Notes</label><input name="notes"></div>
+    </div>
+    <div class="lines">
+      <div class="line head"><span>Product</span><span>Quantity</span><span>Price per unit</span></div>
+      {% for i in rows %}
+      <div class="line">
+        <select name="product_id" class="js-product">
+          <option value="">— choose product —</option>
+          {% for p in products %}
+          <option value="{{ p.id }}" data-price="{{ p.price }}"
+                  {% for tr in trucks %}data-t{{ tr.id }}="{{ p.stock_on(tr.id)|qty }}" {% endfor %}
+                  data-name="{{ p.name }}" data-unit="{{ p.unit }}">{{ p.name }}</option>
+          {% endfor %}
+        </select>
+        <input type="number" name="qty" min="0" step="any" placeholder="0">
+        <input type="number" name="unit_price" min="0" step="any" placeholder="price">
+      </div>
+      {% endfor %}
+    </div>
+    <button type="submit" style="margin-top:14px">Save sale</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="card">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px">
+    <h2 style="margin:0">History</h2>
+    {% if current_user.is_admin %}
+    <form method="get" class="inline">
+      <div class="field md"><select name="truck" onchange="this.form.submit()">
+        <option value="">All trucks</option>
+        {% for tr in trucks %}<option value="{{ tr.id }}" {{ 'selected' if f_truck == tr.id }}>{{ tr.name }}</option>{% endfor %}
+      </select></div>
+      <div class="field md"><select name="staff" onchange="this.form.submit()">
+        <option value="">All staff</option>
+        {% for u in staff %}<option value="{{ u.id }}" {{ 'selected' if f_staff == u.id }}>{{ u.username }}</option>{% endfor %}
+      </select></div>
+    </form>
+    {% endif %}
+  </div>
+  {% if records %}
+  <div class="table-wrap"><table>
+    <tr><th>Date</th><th>Customer</th><th>Items</th><th>Staff / truck</th><th class="num">Total</th>{% if current_user.is_admin %}<th></th>{% endif %}</tr>
+    {% for s in records %}
+    <tr>
+      <td>{{ s.date }}</td>
+      <td>{% if s.customer %}<a href="{{ url_for('customer_detail', customer_id=s.customer.id) }}">{{ s.customer.name }}</a>{% else %}<span class="sub" style="margin:0">Walk-in</span>{% endif %}</td>
+      <td>
+        {% for i in s.items %}
+          {{ i.qty|qty }} {{ i.product.unit }} {{ i.product.name }} @ {{ i.unit_price|peso }}{% if not loop.last %}<br>{% endif %}
+        {% endfor %}
+      </td>
+      <td>{{ s.user.username }}<br><span class="sub" style="margin:0">{{ s.truck.name }}</span></td>
+      <td class="num"><strong>{{ s.total|peso }}</strong></td>
+      {% if current_user.is_admin %}
+      <td>
+        <form method="post" action="{{ url_for('sale_delete', sale_id=s.id) }}" onsubmit="return confirm('Delete this sale? Stock will be returned to the truck.')">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+          <button class="link" type="submit">Delete</button>
+        </form>
+      </td>
+      {% endif %}
+    </tr>
+    {% endfor %}
+  </table></div>
+  {% else %}<p class="empty">No sales yet.</p>{% endif %}
+</div>
+
+<script>
+  var truckSel = document.getElementById('truck');
+  var myTruck = {{ (current_user.truck_id or 0)|tojson }};
+  function truckId() { return truckSel ? truckSel.value : String(myTruck); }
+
+  // Show how much is on the chosen truck next to each product, disable the ones that are out
+  function refreshStock() {
+    document.querySelectorAll('.js-product').forEach(function (sel) {
+      Array.prototype.forEach.call(sel.options, function (o) {
+        if (!o.value) return;
+        var left = o.getAttribute('data-t' + truckId()) || '0';
+        o.textContent = o.dataset.name + ' — ' + left + ' ' + o.dataset.unit + ' left';
+        o.disabled = parseFloat(left.replace(/,/g, '')) <= 0;
+      });
+    });
+  }
+  if (truckSel) truckSel.addEventListener('change', refreshStock);
+  refreshStock();
+
+  // Auto-fill the selling price when a product is picked (only if the price box is empty)
+  document.querySelectorAll('.js-product').forEach(function (sel) {
+    sel.addEventListener('change', function () {
+      var price = sel.options[sel.selectedIndex].dataset.price;
+      var box = sel.parentElement.querySelector('input[name="unit_price"]');
+      if (box && price && Number(price) > 0 && box.value === '') box.value = price;
+    });
+  });
+</script>
+{% endblock %}

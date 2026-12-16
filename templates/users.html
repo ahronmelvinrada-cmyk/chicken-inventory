@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Users &amp; trucks{% endblock %}
+{% block content %}
+<h1>Users &amp; trucks</h1>
+<p class="sub">Each staff member is assigned to one truck. Their sales and stock work only on that truck. Admins can use any truck and see everything.</p>
+
+<div class="grid two">
+  <div class="card">
+    <h2>Trucks</h2>
+    <table>
+      {% for tr in trucks %}
+      <tr>
+        <td colspan="2">
+          <form method="post" action="{{ url_for('truck_rename', truck_id=tr.id) }}" class="inline">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <div class="field md"><input name="name" value="{{ tr.name }}" required></div>
+            <button type="submit" class="ghost small">Rename</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+    <form method="post" action="{{ url_for('truck_add') }}" class="inline" style="margin-top:14px">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <div class="field md"><label>Add truck</label><input name="name" placeholder="e.g. Truck 3" required></div>
+      <button type="submit" class="small">Add</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Add user</h2>
+    <form method="post" class="inline">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <div class="field md"><label>Username</label><input name="username" required></div>
+      <div class="field md"><label>Password (8+ characters)</label><input type="password" name="password" minlength="8" required></div>
+      <div class="field sm"><label>Role</label>
+        <select name="role"><option value="staff">Staff</option><option value="admin">Admin</option></select></div>
+      <div class="field md"><label>Truck (staff)</label>
+        <select name="truck_id">{% for tr in trucks %}<option value="{{ tr.id }}">{{ tr.name }}</option>{% endfor %}</select></div>
+      <button type="submit">Create</button>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <table>
+    <tr><th>Username</th><th>Role</th><th>Truck</th><th></th></tr>
+    {% for u in users %}
+    <tr>
+      <td>{{ u.username }}{% if u.id == current_user.id %} <span class="badge mute">you</span>{% endif %}</td>
+      <td><span class="badge {{ 'ok' if u.is_admin else 'mute' }}">{{ u.role }}</span></td>
+      <td>
+        {% if u.is_admin %}<span class="sub" style="margin:0">all trucks</span>
+        {% else %}
+        <form method="post" action="{{ url_for('user_truck', user_id=u.id) }}" class="inline">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+          <div class="field md"><select name="truck_id" onchange="this.form.submit()">
+            {% for tr in trucks %}<option value="{{ tr.id }}" {{ 'selected' if u.truck_id == tr.id }}>{{ tr.name }}</option>{% endfor %}
+          </select></div>
+        </form>
+        {% endif %}
+      </td>
+      <td>
+        {% if u.id != current_user.id %}
+        <form method="post" action="{{ url_for('user_delete', user_id=u.id) }}" onsubmit="return confirm('Delete this user?')">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+          <button class="link bad" type="submit">Delete</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

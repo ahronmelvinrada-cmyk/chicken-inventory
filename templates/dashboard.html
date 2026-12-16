@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<h1>Dashboard</h1>
+<p class="sub">{{ today().strftime('%A, %B %d, %Y') }}</p>
+
+{% if current_user.is_admin %}
+<div class="grid stats">
+  <div class="stat"><div class="label">Sales today</div><div class="value">{{ today_sales|peso }}</div></div>
+  <div class="stat"><div class="label">Sales this month</div><div class="value">{{ month_sales|peso }}</div></div>
+  <div class="stat"><div class="label">Profit this month</div><div class="value">{{ month_profit|peso }}</div><div class="hint">based on average cost</div></div>
+  <div class="stat"><div class="label">Stock value (all trucks)</div><div class="value">{{ stock_value|peso }}</div><div class="hint">{{ product_count }} products</div></div>
+  <div class="stat"><div class="label">Spoilage / trimming loss</div><div class="value">{{ waste_cost|peso }}</div><div class="hint">this month, at cost</div></div>
+</div>
+
+<div class="grid two">
+  <div class="card">
+    <h2>Sales by staff</h2>
+    <table>
+      <tr><th>Staff</th><th>Truck</th><th class="num">Today</th><th class="num">This month</th><th class="num">Profit</th></tr>
+      {% for r in staff_rows %}
+      <tr>
+        <td>{{ r.user.username }}{% if r.user.is_admin %} <span class="badge mute">admin</span>{% endif %}</td>
+        <td>{{ r.user.truck.name if r.user.truck else '—' }}</td>
+        <td class="num">{{ r.today|peso }}</td><td class="num">{{ r.month|peso }}</td><td class="num">{{ r.profit|peso }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    <p class="sub" style="margin:10px 0 0"><a href="{{ url_for('reports') }}">Full report with date range →</a></p>
+  </div>
+
+  <div class="card">
+    <h2>Trucks</h2>
+    <table>
+      <tr><th>Truck</th><th class="num">Stock value</th><th class="num">Today</th><th class="num">This month</th></tr>
+      {% for r in truck_rows %}
+      <tr>
+        <td><strong>{{ r.truck.name }}</strong></td>
+        <td class="num">{{ r.value|peso }}</td><td class="num">{{ r.today|peso }}</td><td class="num">{{ r.month|peso }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+</div>
+
+<div class="grid two">
+  <div class="card">
+    <h2>Sales, last 7 days</h2>
+    <div class="chart">
+      {% for w in week %}
+      <div class="bar-col">
+        <div class="bar-val">{{ '%.0f'|format(w.amount) }}</div>
+        <div class="bar" style="height: {{ w.pct }}%"></div>
+        <div class="bar-lbl">{{ w.date.strftime('%a') }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Low or out of stock (all trucks)</h2>
+    {% if low %}
+    <table>
+      {% for p in low %}
+      <tr>
+        <td>{{ p.name }}</td>
+        <td class="num">{{ p.stock|qty }} {{ p.unit }}</td>
+        <td><span class="badge {{ 'bad' if p.stock <= 0 else 'warn' }}">{{ 'Out' if p.stock <= 0 else 'Low' }}</span></td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}
+    <p class="empty">Everything is above its reorder level.</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid two">
+  <div class="card">
+    <h2>Top sellers this month</h2>
+    {% if top %}
+    <table>
+      <tr><th>Product</th><th class="num">Sold</th><th class="num">Sales</th></tr>
+      {% for name, unit, q, amount in top %}
+      <tr><td>{{ name }}</td><td class="num">{{ q|qty }} {{ unit }}</td><td class="num">{{ amount|peso }}</td></tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="empty">No sales this month yet.</p>{% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Recent sales</h2>
+    {% if recent_sales %}
+    <table>
+      <tr><th>Date</th><th>Customer</th><th>Staff</th><th class="num">Total</th></tr>
+      {% for s in recent_sales %}
+      <tr>
+        <td>{{ s.date }}</td>
+        <td>{% if s.customer %}<a href="{{ url_for('customer_detail', customer_id=s.customer.id) }}">{{ s.customer.name }}</a>{% else %}Walk-in{% endif %}</td>
+        <td>{{ s.user.username }}</td>
+        <td class="num">{{ s.total|peso }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="empty">No sales yet.</p>{% endif %}
+  </div>
+</div>
+
+{% else %}
+{% if not truck %}
+<div class="flash error">You're not assigned to a truck yet. Ask the admin to assign you in Users &amp; trucks.</div>
+{% endif %}
+<div class="grid stats">
+  <div class="stat"><div class="label">My sales today</div><div class="value">{{ my_today|peso }}</div></div>
+  <div class="stat"><div class="label">My sales this month</div><div class="value">{{ my_month|peso }}</div></div>
+  <div class="stat"><div class="label">My truck</div><div class="value" style="font-size:22px">{{ truck.name if truck else '—' }}</div></div>
+</div>
+
+<div class="grid two">
+  <div class="card">
+    <h2>On my truck now</h2>
+    {% if on_truck %}
+    <table>
+      {% for p, q in on_truck %}
+      <tr><td>{{ p.name }}</td><td class="num"><strong>{{ q|qty }}</strong> {{ p.unit }}</td><td class="num">{{ p.price|peso }}</td></tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="empty">No stock on your truck.</p>{% endif %}
+  </div>
+
+  <div class="card">
+    <h2>My sales, last 7 days</h2>
+    <div class="chart">
+      {% for w in week %}
+      <div class="bar-col">
+        <div class="bar-val">{{ '%.0f'|format(w.amount) }}</div>
+        <div class="bar" style="height: {{ w.pct }}%"></div>
+        <div class="bar-lbl">{{ w.date.strftime('%a') }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>My recent sales</h2>
+  {% if recent_sales %}
+  <table>
+    <tr><th>Date</th><th>Customer</th><th class="num">Total</th></tr>
+    {% for s in recent_sales %}
+    <tr>
+      <td>{{ s.date }}</td>
+      <td>{% if s.customer %}<a href="{{ url_for('customer_detail', customer_id=s.customer.id) }}">{{ s.customer.name }}</a>{% else %}Walk-in{% endif %}</td>
+      <td class="num">{{ s.total|peso }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="empty">No sales yet.</p>{% endif %}
+</div>
+{% endif %}
+{% endblock %}
