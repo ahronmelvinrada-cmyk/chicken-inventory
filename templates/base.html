@@ -29,6 +29,10 @@
       <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2V3Z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>
       <span>Sales</span>
     </a>
+    <a href="{{ url_for('timbangan') }}" class="{{ 'active' if ep == 'timbangan' }}">
+      <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v3M5 7h14l-2 11H7L5 7Z"/><path d="M9 18v3M15 18v3M8 21h8"/></svg>
+      <span>Timbangan</span>
+    </a>
     <a href="{{ url_for('customers') }}" class="{{ 'active' if ep and ep.startswith('customer') }}">
       <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0 1 12 0v1M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v1"/></svg>
       <span>Customers</span>

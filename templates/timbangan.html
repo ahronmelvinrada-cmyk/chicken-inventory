@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+{% block title %}Timbangan{% endblock %}
+{% block content %}
+<style>
+.timbang-bar {
+  position: sticky; top: 68px; z-index: 19; margin: -32px -24px 20px;
+  padding: 10px 24px; background: rgba(255,255,255,.96); border-bottom: 1px solid var(--line);
+  box-shadow: 0 4px 14px rgba(31,41,55,.06); backdrop-filter: blur(10px);
+}
+.timbang-bar-in { max-width: 1132px; margin: 0 auto; display: flex; align-items: center; gap: 16px; }
+.timbang-title { display:flex; align-items:center; gap:8px; flex:1; }
+.timbang-title h1 { margin:0; }
+.timbang-mini { display:flex; gap:14px; color:var(--muted); font-size:12px; }
+.timbang-mini b { display:block; color:var(--ink); font-size:14px; font-variant-numeric:tabular-nums; }
+.timbang-grand { text-align:right; }
+.timbang-grand small { display:block; color:var(--muted); }
+.timbang-grand b { color:var(--brand-dark); font-size:28px; line-height:1; font-variant-numeric:tabular-nums; }
+.timbang-meta { display:flex; gap:12px; flex-wrap:wrap; }
+.timbang-meta .field { flex:1 1 180px; }
+.timbang-meta .field:first-child { flex-basis:260px; }
+.timbang-sheet { display:grid; grid-template-columns:repeat(auto-fill,minmax(122px,1fr)); gap:10px; }
+.timbang-col { border:1px solid var(--line); border-radius:10px; overflow:hidden; background:#fffdf9; }
+.timbang-col-head { background:var(--brand-soft); color:var(--brand-dark); font-weight:800; font-size:12px; padding:5px 8px; }
+.timbang-cell { display:flex; align-items:center; border-top:1px solid var(--line); }
+.timbang-cell .number { width:28px; text-align:right; padding-right:5px; color:#adb5c2; font-size:11px; flex:none; font-variant-numeric:tabular-nums; }
+.timbang-cell input { min-height:38px; border:0; border-radius:0; box-shadow:none; font-size:16px; padding:7px 6px; font-variant-numeric:tabular-nums; background:transparent; }
+.timbang-cell input:focus { border:0; box-shadow:inset 0 0 0 2px var(--brand); background:var(--brand-soft); }
+.timbang-cell input.odd { background:#fff3d6; }
+.timbang-cell input.bad { background:#feeaea; color:var(--bad); }
+.timbang-subtotal { display:flex; justify-content:space-between; padding:6px 8px; border-top:2px solid var(--line); background:#fafbfc; color:var(--muted); font-size:12px; }
+.timbang-subtotal b { color:var(--ink); font-variant-numeric:tabular-nums; }
+.timbang-warn { margin-top:10px; font-size:13px; }
+.timbang-warn .odd-text { color:var(--warn); }
+.timbang-warn .bad-text { color:var(--bad); }
+.timbang-lines { display:flex; flex-direction:column; gap:8px; }
+.timbang-line { display:grid; grid-template-columns:minmax(100px,2fr) 1fr auto 1fr auto minmax(90px,1fr) auto; gap:8px; align-items:center; }
+.timbang-line input { width:100%; }
+.timbang-line .times,.timbang-line .equals { color:var(--muted); font-weight:800; text-align:center; }
+.timbang-line output { text-align:right; font-weight:800; font-variant-numeric:tabular-nums; }
+.timbang-line .remove { min-height:36px; width:36px; padding:0; background:none; border:0; box-shadow:none; color:var(--bad); font-size:20px; }
+.timbang-total-table td:last-child { text-align:right; font-weight:700; font-variant-numeric:tabular-nums; }
+.timbang-total-table tr.grand td { border-top:2px solid var(--line); padding-top:10px; font-size:20px; color:var(--brand-dark); font-weight:800; }
+.timbang-nav { position:fixed; left:0; right:0; bottom:0; z-index:35; display:none; gap:10px; justify-content:center; padding:8px 14px calc(8px + env(safe-area-inset-bottom)); background:#fff; border-top:1px solid var(--line); }
+body.timbang-typing .timbang-nav { display:flex; }
+.timbang-nav button { flex:1; max-width:220px; }
+.timbang-toast { position:fixed; left:50%; bottom:84px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:8px 16px; border-radius:99px; opacity:0; pointer-events:none; transition:opacity .2s; z-index:40; }
+.timbang-toast.show { opacity:1; }
+.print-head { display:none; }
+@media(max-width:900px){ .timbang-bar { top:68px; margin:-24px -16px 16px; padding:9px 16px; } }
+@media(max-width:640px){
+  .timbang-bar { top:59px; margin:-20px -12px 14px; padding:8px 12px; }
+  .timbang-mini { display:none; }
+  .timbang-grand b { font-size:24px; }
+  .timbang-line { grid-template-columns:1fr 1fr auto 1fr auto; }
+  .timbang-line .equals { display:none; }
+  .timbang-line output { grid-column:1/5; text-align:left; }
+  .timbang-line .remove { grid-column:5; grid-row:2; }
+  .timbang-sheet { grid-template-columns:repeat(auto-fill,minmax(105px,1fr)); }
+}
+@media print{
+  .topbar,.timbang-bar,.actions,.timbang-nav,.timbang-toast,.no-print,.timbang-line .remove { display:none!important; }
+  .container { max-width:none; padding:0; }
+  .card { break-inside:avoid; box-shadow:none; }
+  .print-head { display:block; margin-bottom:8px; }
+}
+</style>
+
+<div class="timbang-bar">
+  <div class="timbang-bar-in">
+    <div class="timbang-title"><span style="font-size:22px">⚖</span><h1>Timbangan</h1></div>
+    <div class="timbang-mini">
+      <div><b id="tCount">0</b>pcs</div>
+      <div><b id="tAvg">0.00</b>avg kg</div>
+      <div><b id="tRange">–</b>pinakagaan – pinakamabigat</div>
+    </div>
+    <div class="timbang-grand"><small>KABUUAN (kg)</small><b id="tGrandBar">0.00</b></div>
+  </div>
+</div>
+
+<div class="card timbang-meta">
+  <div class="field"><label>Pangalan / Customer</label><input id="tName" placeholder="hal. Boss Alex" autocomplete="off"></div>
+  <div class="field"><label>Petsa</label><input id="tDate" type="date"></div>
+</div>
+
+<div class="card">
+  <h2>Mga timbang</h2>
+  <p class="sub">Mag-type ng timbang (kg) at pindutin ang Enter para sa susunod. Dilaw = malayo sa karaniwan, pula = invalid.</p>
+  <div class="timbang-sheet" id="tSheet"></div>
+  <div class="timbang-warn" id="tWarn"></div>
+</div>
+
+<div class="card">
+  <h2>Bilang × timbang</h2>
+  <p class="sub">Halimbawa: Atay 20 × 15 kg. Kasama ito sa kabuuang timbang.</p>
+  <div class="timbang-lines" id="tLines"></div>
+  <button type="button" class="ghost small no-print" id="tAddLine" style="margin-top:10px">+ Dagdag na linya</button>
+</div>
+
+<div class="card">
+  <h2>Kabuuan</h2>
+  <p class="print-head" id="tPrintHead"></p>
+  <table class="timbang-total-table">
+    <tr><td>Mga timbang (<span id="tGridCount">0</span> pcs)</td><td><span id="tGridTotal">0.00</span> kg</td></tr>
+    <tr><td>Bilang × timbang</td><td><span id="tLinesTotal">0.00</span> kg</td></tr>
+    <tr class="grand"><td>KABUUAN</td><td><span id="tGrandTotal">0.00</span> kg</td></tr>
+  </table>
+  <div class="actions no-print" style="margin-top:14px">
+    <button type="button" id="tCopy">Kopyahin ang buod</button>
+    <button type="button" class="ghost" id="tPrint">I-print</button>
+    <button type="button" class="danger" id="tReset">Bagong sheet</button>
+  </div>
+</div>
+
+<div class="timbang-nav no-print">
+  <button type="button" class="ghost" id="tPrev">◀ Nauna</button>
+  <button type="button" id="tNext">Susunod ▶</button>
+</div>
+<div class="timbang-toast" id="tToast"></div>
+
+<script>
+(function(){
+  'use strict';
+  var ROWS=10, MIN_COLS=4, MAX_CELLS=600, KEY='chicken-timbangan-v1';
+  var state={name:'',date:'',cells:[''],lines:[{label:'',qty:'',kg:''}]};
+  var sheet=document.getElementById('tSheet'), lines=document.getElementById('tLines');
+  function el(id){return document.getElementById(id);}
+  function fmt(n){return n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:3});}
+  function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+  function parseNum(s){
+    var t=String(s==null?'':s).trim().replace(',','.');
+    if(!t)return null;
+    if(!/^(\d+\.?\d*|\.\d+)$/.test(t))return NaN;
+    var v=Number(t);return isFinite(v)?v:NaN;
+  }
+  function grams(s){var v=parseNum(s);if(v===null)return null;if(isNaN(v)||v<=0||v>1000)return NaN;return Math.round(v*1000);}
+  function padCells(){
+    var len=Math.max(MIN_COLS*ROWS,Math.ceil(state.cells.length/ROWS)*ROWS);
+    while(state.cells.length<len)state.cells.push('');
+    var last=-1;state.cells.forEach(function(v,i){if(String(v).trim())last=i;});
+    var cols=Math.floor(last/ROWS)+2;
+    while(state.cells.length<cols*ROWS&&state.cells.length<MAX_CELLS)state.cells.push('');
+  }
+  function load(){
+    try{var s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&Array.isArray(s.cells)){
+      state.name=String(s.name||'');state.date=String(s.date||'');state.cells=s.cells.slice(0,MAX_CELLS).map(String);
+      if(Array.isArray(s.lines)&&s.lines.length)state.lines=s.lines.slice(0,50).map(function(l){return{label:String(l.label||''),qty:String(l.qty||''),kg:String(l.kg||'')};});
+    }}catch(e){}
+    if(!state.date)state.date=today();padCells();
+  }
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
+  function buildCol(c){
+    var col=document.createElement('div');col.className='timbang-col';
+    var h='<div class="timbang-col-head">#'+(c+1)+'</div>';
+    for(var r=0;r<ROWS;r++){var i=c*ROWS+r;h+='<label class="timbang-cell"><span class="number">'+(i+1)+'</span><input type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" data-i="'+i+'" aria-label="Timbang '+(i+1)+'"></label>';}
+    h+='<div class="timbang-subtotal"><span>subtotal</span><b data-sub>0.00</b></div>';col.innerHTML=h;
+    col.querySelectorAll('input').forEach(function(inp){inp.value=state.cells[+inp.dataset.i]||'';});return col;
+  }
+  function syncCols(){var want=state.cells.length/ROWS;while(sheet.children.length<want)sheet.appendChild(buildCol(sheet.children.length));}
+  function lineGrams(l){var q=parseNum(l.qty),k=parseNum(l.kg);if(!q||!k||isNaN(q)||isNaN(k))return 0;return Math.round(q*k*1000);}
+  function recalcLines(){
+    var total=0;state.lines.forEach(function(l,i){var g=lineGrams(l),row=lines.children[i];total+=g;if(row){row.querySelector('output').textContent=fmt(g/1000);var q=parseNum(l.qty),k=parseNum(l.kg);row.querySelector('.q').classList.toggle('bad',q!==null&&isNaN(q));row.querySelector('.k').classList.toggle('bad',k!==null&&isNaN(k));}});return total;
+  }
+  function recalc(){
+    var vals=[],good=[],sumG=0,bad=0;
+    sheet.querySelectorAll('input').forEach(function(inp){var g=grams(inp.value);vals.push(g);var isBad=g!==null&&isNaN(g);inp.classList.toggle('bad',isBad);if(isBad)bad++;else if(g!==null){good.push(g);sumG+=g;}});
+    var median=null;if(good.length>=5){good.slice().sort(function(a,b){return a-b;});var sorted=good.slice().sort(function(a,b){return a-b;});median=sorted[Math.floor(sorted.length/2)];}
+    var odd=0;sheet.querySelectorAll('input').forEach(function(inp,k){var g=vals[k],flag=median!==null&&g!==null&&!isNaN(g)&&(g<median*.6||g>median*1.6);inp.classList.toggle('odd',flag);inp.title=flag?'Malayo sa karaniwang timbang. Tama ba?':'';if(flag)odd++;});
+    sheet.querySelectorAll('.timbang-col').forEach(function(col){var s=0;col.querySelectorAll('input').forEach(function(inp){var g=grams(inp.value);if(g&&!isNaN(g))s+=g;});col.querySelector('[data-sub]').textContent=fmt(s/1000);});
+    var n=good.length,linesG=recalcLines(),grand=sumG+linesG;
+    el('tCount').textContent=n;el('tGridCount').textContent=n;el('tAvg').textContent=n?(sumG/n/1000).toFixed(2):'0.00';
+    el('tRange').textContent=n?fmt(Math.min.apply(null,good)/1000)+' – '+fmt(Math.max.apply(null,good)/1000):'–';
+    el('tGridTotal').textContent=fmt(sumG/1000);el('tLinesTotal').textContent=fmt(linesG/1000);el('tGrandTotal').textContent=fmt(grand/1000);el('tGrandBar').textContent=fmt(grand/1000);
+    el('tPrintHead').textContent=(state.name?state.name+' · ':'')+state.date;
+    var w=[];if(odd)w.push('<span class="odd-text">⚠ '+odd+' timbang ang malayo sa karaniwan (dilaw).</span>');if(bad)w.push('<span class="bad-text">✖ '+bad+' kahon ang invalid at hindi kasama sa total.</span>');
+    el('tWarn').innerHTML=w.join('<br>');
+  }
+  function renderLines(){
+    lines.innerHTML='';
+    state.lines.forEach(function(l,i){
+      var row=document.createElement('div');row.className='timbang-line';
+      row.innerHTML='<input class="lb" placeholder="Pangalan (hal. Atay)"><input class="q" inputmode="decimal" placeholder="Bilang"><span class="times">×</span><input class="k" inputmode="decimal" placeholder="kg bawat isa"><span class="equals">=</span><output>0.00</output><button type="button" class="remove" aria-label="Alisin ang linya">×</button>';
+      row.querySelector('.lb').value=l.label;row.querySelector('.q').value=l.qty;row.querySelector('.k').value=l.kg;
+      row.addEventListener('input',function(e){var c=e.target.classList;if(c.contains('lb'))l.label=e.target.value;else if(c.contains('q'))l.qty=e.target.value;else if(c.contains('k'))l.kg=e.target.value;recalc();save();});
+      row.querySelector('.remove').addEventListener('click',function(){state.lines.splice(i,1);if(!state.lines.length)state.lines.push({label:'',qty:'',kg:''});renderLines();recalc();save();});lines.appendChild(row);
+    });
+  }
+  function focusCell(i){var el=sheet.querySelector('input[data-i="'+i+'"]');if(el){el.focus();el.select();}return!!el;}
+  sheet.addEventListener('input',function(e){var inp=e.target;if(inp.dataset.i===undefined)return;if(inp.value.indexOf(',')>=0)inp.value=inp.value.replace(',','.');state.cells[+inp.dataset.i]=inp.value;padCells();syncCols();recalc();save();});
+  sheet.addEventListener('keydown',function(e){var inp=e.target;if(inp.dataset.i===undefined)return;var i=+inp.dataset.i,to;if(e.key==='Enter'||e.key==='ArrowDown')to=i+1;else if(e.key==='ArrowUp')to=i-1;else if(e.key==='Backspace'&&inp.value==='')to=i-1;else return;e.preventDefault();focusCell(to);});
+  sheet.addEventListener('focusin',function(){document.body.classList.add('timbang-typing');});
+  document.addEventListener('focusin',function(e){if(!sheet.contains(e.target)&&!e.target.closest('.timbang-nav'))document.body.classList.remove('timbang-typing');});
+  function step(d){var a=document.activeElement;if(a&&a.dataset&&a.dataset.i!==undefined)focusCell(+a.dataset.i+d);}
+  el('tPrev').addEventListener('pointerdown',function(e){e.preventDefault();});el('tNext').addEventListener('pointerdown',function(e){e.preventDefault();});
+  el('tPrev').addEventListener('click',function(){step(-1);});el('tNext').addEventListener('click',function(){step(1);});
+  el('tName').addEventListener('input',function(e){state.name=e.target.value;recalc();save();});el('tDate').addEventListener('input',function(e){state.date=e.target.value;recalc();save();});
+  el('tAddLine').addEventListener('click',function(){if(state.lines.length>=50)return;state.lines.push({label:'',qty:'',kg:''});renderLines();recalc();save();lines.lastElementChild.querySelector('.lb').focus();});
+  function toast(msg){var t=el('tToast');t.textContent=msg;t.classList.add('show');setTimeout(function(){t.classList.remove('show');},1800);}
+  function summary(){
+    var out=[(state.name||'Timbangan')+' · '+state.date],vals=state.cells.map(grams).filter(function(g){return g&&!isNaN(g);}),sum=vals.reduce(function(a,b){return a+b;},0);
+    out.push('Mga timbang: '+vals.length+' pcs = '+fmt(sum/1000)+' kg'+(vals.length?' (avg '+(sum/vals.length/1000).toFixed(2)+')':''));var linesG=0;
+    state.lines.forEach(function(l){var g=lineGrams(l);if(!g)return;linesG+=g;out.push((l.label||'Linya')+' '+l.qty+' × '+l.kg+' = '+fmt(g/1000)+' kg');});
+    out.push('KABUUAN: '+fmt((sum+linesG)/1000)+' kg');out.push('','Timbang: '+vals.map(function(g){return g/1000;}).join(', '));return out.join('\n');
+  }
+  el('tCopy').addEventListener('click',function(){var text=summary();function fallback(){var ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('Nakopya na ang buod');}catch(e){toast('Hindi makopya');}document.body.removeChild(ta);}if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(function(){toast('Nakopya na ang buod');},fallback);}else fallback();});
+  el('tPrint').addEventListener('click',function(){window.print();});
+  el('tReset').addEventListener('click',function(){if(!confirm('Burahin lahat ng timbang at magsimula ng bagong sheet?'))return;state={name:'',date:today(),cells:[],lines:[{label:'',qty:'',kg:''}]};padCells();save();init();toast('Bagong sheet na');});
+  function init(){sheet.innerHTML='';syncCols();renderLines();el('tName').value=state.name;el('tDate').value=state.date;recalc();}
+  load();init();
+})();
+</script>
+{% endblock %}

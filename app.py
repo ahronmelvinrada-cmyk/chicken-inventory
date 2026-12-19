@@ -807,6 +807,12 @@ def sale_delete(sale_id):
     return redirect(url_for("sales"))
 
 
+@app.route("/timbangan")
+@login_required
+def timbangan():
+    return render_template("timbangan.html")
+
+
 # ---------------------------------------------------------------- reports
 @app.route("/reports")
 @admin_required
